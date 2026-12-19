@@ -160,10 +160,15 @@ The answer schema still **rejects** `chat`/`recipient`/`to`/`send`/`live`/`draft
   model treats a target as a suggestion (186 words on 2026-11-22), so above
   `DIGEST_WORD_LIMIT` (150) the daemon asks once for a shorter one. A digest
   still too long is posted anyway; one that never arrives is worse.
-- **Digests are English.** The groups are Hebrew; the digest translates rather
-  than transcribes and never mixes languages mid-sentence, quoting short Hebrew
-  only where the exact wording carries the meaning. This is the DIGEST only —
-  replies still go out in the language the other person wrote in.
+- **Digests are English unless the GROUPSUM names another language.**
+  `GROUPSUM RUS` / `GROUPSUM HEB` pick Russian or Hebrew; bare `GROUPSUM` and
+  `GROUPSUM ENG` mean English. The code rides on the queue item (`language`), so
+  a retried run keeps it. An unknown code runs nothing and is ANSWERED in the
+  self-chat. The groups are Hebrew; the digest translates rather than
+  transcribes and never mixes languages mid-sentence, quoting short Hebrew only
+  where the exact wording carries the meaning (in a Hebrew digest it summarises
+  rather than copies). This is the DIGEST only — replies still go out in the
+  language the other person wrote in.
 - **Rendering is not sending; wait for WhatsApp's acknowledgement.** A message
   is in the composer's own chat the instant it is typed and sits at `Pending`
   until the server takes it — so reading the text back proves only that THIS
@@ -251,12 +256,12 @@ uv run wa-agent list|allow|deny # allowlist (--mode reply|summarize)
 uv run wa-agent unread|chats|pending|drop|read|digest-catchup|reauth
 uv run wa-agent propose|poll|send [--live]
 uv run wa-agent tick            # one unattended cycle (the daemon runs this)
-uv run pytest                   # 737 tests; -m "not browser" for the fast ones
+uv run pytest                   # 761 tests; -m "not browser" for the fast ones
 uv run pytest tests/test_prompt_mentions.py tests/test_settings_isolation.py
                                 # ^ after EVERY Claude Code update (CI: weekly)
 ```
 
-Self-chat commands: `OK #XXX`, `NO #XXX`, `EDIT #XXX: …`, `GROUPSUM`.
+Self-chat commands: `OK #XXX`, `NO #XXX`, `EDIT #XXX: …`, `GROUPSUM [ENG|RUS|HEB]`.
 
 ## Hard-won facts — check before "fixing" these
 

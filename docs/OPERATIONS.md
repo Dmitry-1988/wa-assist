@@ -92,7 +92,8 @@ browser lock through it starves every other tick.
 **1. Browser phase — holds the profile lock**
 Opens WhatsApp Web, then in order: acts on decisions for pending drafts;
 answers commands aimed at drafts that are no longer live; posts finished drafts
-and digests; consumes a `GROUPSUM` request; lists unread allowlisted chats; and
+and digests; consumes a `GROUPSUM [ENG|RUS|HEB]` request (an unknown code is
+answered with a note and runs nothing); lists unread allowlisted chats; and
 captures any that need a reply into `queue/`.
 
 **2. Drafting phase — lock released**
@@ -132,6 +133,8 @@ half an hour — the entries looked merely idle.
 | `rejected` | you said `NO` |
 | `edit_queued`, `revision` | you said `EDIT`; a redraft is queued |
 | `summary_posted` | a group digest reached the self-chat |
+| `groupsum: requested`, `language` | a `GROUPSUM` was taken, and the digest language it asked for |
+| `groupsum: unknown language` | `GROUPSUM <code>` named no known language; a note said so, nothing ran |
 | `groupsum_queued` | which chats and how many new messages each |
 | `groupsum_unchanged` | groups with nothing new since the last digest |
 | `groupsum_window_gap` | a digest could not cover everything; the note says so too |

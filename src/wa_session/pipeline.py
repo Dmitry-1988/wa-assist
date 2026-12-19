@@ -75,6 +75,9 @@ class QueueItem:
     # reads it back when posting -- it is never shown to the summariser, which
     # would only be able to guess at it.
     gaps: list[dict] = field(default_factory=list)
+    # Summary items only: the digest's language code from `GROUPSUM <code>`.
+    # Kept on the item so a retried run writes in the language that was asked.
+    language: str = "ENG"
 
     def as_dict(self) -> dict:
         data = dict(self.__dict__)
@@ -96,6 +99,7 @@ class QueueItem:
             stall_notices=int(data.get("stall_notices", 0)),
             last_context_error=data.get("last_context_error", ""),
             gaps=data.get("gaps", []),
+            language=data.get("language", "ENG"),
         )
 
 

@@ -38,7 +38,8 @@ from .agent import (
     retire_draft,
 )
 from .allowlist import Allowlist
-from .approval import Decision, Journal, is_groupsum, latinize
+from .approval import (DIGEST_LANGUAGES, Decision, Journal, groupsum_language,
+                       latinize)
 from .config import WHATSAPP_URL, Config, load_config
 from .compose import fingerprint as _fingerprint
 from .interstitials import dismiss
@@ -465,10 +466,10 @@ def _browser_phase(config: Config, result: dict) -> dict:
         _post_ready_drafts(page, config, result)
         _post_ready_summaries(page, config, result)
 
-        summary_requested = _take_groupsum_request(page, config, result)
+        summary_language = _take_groupsum_request(page, config, result)
 
-        if summary_requested:
-            _collect_group_messages(page, config, result)
+        if summary_language:
+            _collect_group_messages(page, config, result, summary_language)
 
         # Anything unread in a REPLY-mode chat that has no draft yet.
         drafted_for = {e["recipient"] for e in pending_drafts(config)}
@@ -508,12 +509,15 @@ def _browser_phase(config: Config, result: dict) -> dict:
 SUMMARY_PREFIX = "sum-"
 
 
-def _take_groupsum_request(page, config: Config, result: dict) -> bool:
+def _take_groupsum_request(page, config: Config, result: dict) -> str | None:
     """Look for a standalone GROUPSUM in the self-chat and consume it once.
+
+    Returns the digest's language code, or None when there is nothing to run.
 
     Consuming matters: without it, the same message would re-trigger on every
     tick and reopen every monitored group -- spending read receipts on dozens of
-    people repeatedly.
+    people repeatedly. An unknown language code is consumed too, and answered:
+    a command that produces nothing reads exactly like a dead daemon.
     """
     from .selfchat import read as read_selfchat
 
@@ -521,19 +525,32 @@ def _take_groupsum_request(page, config: Config, result: dict) -> bool:
     try:
         messages = read_selfchat(page, limit=25)
     except Exception:
-        return False
+        return None
     for message in messages:
-        if not is_groupsum(message.text):
+        language = groupsum_language(message.text)
+        if language is None:
             continue
         if journal.command_seen(message.msg_id):
             continue
         journal.record_command(message.msg_id, Decision.NONE, "GROUPSUM")
-        result["actions"].append({"groupsum": "requested"})
-        return True
-    return False
+        if language not in DIGEST_LANGUAGES:
+            result["actions"].append({"groupsum": "unknown language",
+                                      "language": language})
+            try:
+                post_note(page, f"📋 GROUPSUM: unknown language \"{language}\" "
+                          "-- no digest was run.\nUse GROUPSUM (English), "
+                          + ", ".join(f"GROUPSUM {code}"
+                                      for code in DIGEST_LANGUAGES) + ".")
+            except Exception as exc:
+                result["actions"].append({"groupsum_note_failed": str(exc)})
+            return None
+        result["actions"].append({"groupsum": "requested", "language": language})
+        return language
+    return None
 
 
-def _collect_group_messages(page, config: Config, result: dict) -> str | None:
+def _collect_group_messages(page, config: Config, result: dict,
+                            language: str = "ENG") -> str | None:
     """Open every SUMMARIZE chat and queue their messages. Returns queue id."""
     # Check BEFORE opening anything: reading these chats sends read receipts
     # and clears unread badges, so a redundant pass has a real cost.
@@ -618,7 +635,7 @@ def _collect_group_messages(page, config: Config, result: dict) -> str | None:
 
     queue_id = f"{SUMMARY_PREFIX}{int(datetime.now(timezone.utc).timestamp())}"
     item = QueueItem(queue_id=queue_id, chat="__summary__", messages=chats,
-                     gaps=gaps)
+                     gaps=gaps, language=language)
     write_queue_item(config, item)
     result["actions"].append(
         {"groupsum_queued": queue_id,

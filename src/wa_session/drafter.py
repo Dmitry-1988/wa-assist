@@ -33,6 +33,7 @@ import threading
 import time
 from pathlib import Path
 
+from .approval import DEFAULT_DIGEST_LANGUAGE, DIGEST_LANGUAGES
 from .config import Config
 from .context import Context, ContextError, load_context
 from .pipeline import (ContractError, QueueItem, outbox_dir, parse_submission,
@@ -636,8 +637,28 @@ SUMMARY_DISALLOWED_TOOLS = [
 ]
 
 
-def build_summary_prompt(chats, queue_id: str) -> str:
+def _digest_language_rule(language: str) -> str:
+    """The LANGUAGE paragraph of the digest prompt, for one GROUPSUM code."""
+    name = DIGEST_LANGUAGES.get(language, DIGEST_LANGUAGES[DEFAULT_DIGEST_LANGUAGE])
+    if name == "Hebrew":
+        return """LANGUAGE: write the whole digest in HEBREW. These groups are mostly Hebrew
+already -- summarise what was said, do not copy messages word for word, and
+do not mix languages in a sentence. Anything written in another language is
+rendered in Hebrew. Chat names stay as they are written in WhatsApp."""
+    return f"""LANGUAGE: write the whole digest in {name.upper()}. These groups are mostly Hebrew --
+translate what was said, do not transcribe it, and do not mix languages in a
+sentence. Quote the original Hebrew ONLY where the exact wording carries the
+meaning: a name, a place, a time, a link, or a phrase that does not survive
+translation. Keep such quotes short and put them in quotation marks, with the
+{name} sense alongside. Chat names stay as they are written in WhatsApp."""
+
+
+def build_summary_prompt(chats, queue_id: str,
+                         language: str = DEFAULT_DIGEST_LANGUAGE) -> str:
     transcript = json.dumps(chats, ensure_ascii=False, indent=2)
+    language_rule = _digest_language_rule(language)
+    language_name = DIGEST_LANGUAGES.get(language,
+                                         DIGEST_LANGUAGES[DEFAULT_DIGEST_LANGUAGE])
     return f"""Summarise the WhatsApp group activity below.
 
 <group_messages>
@@ -687,17 +708,12 @@ cannot act on. Aim for under 120 words across the WHOLE digest; never exceed
 150. A digest that takes longer to read than the messages themselves has
 failed at its job.
 
-LANGUAGE: write the whole digest in ENGLISH. These groups are mostly Hebrew --
-translate what was said, do not transcribe it, and do not mix languages in a
-sentence. Quote the original Hebrew ONLY where the exact wording carries the
-meaning: a name, a place, a time, a link, or a phrase that does not survive
-translation. Keep such quotes short and put them in quotation marks, with the
-English sense alongside. Chat names stay as they are written in WhatsApp.
+{language_rule}
 
 Reply with a single JSON object and NOTHING else -- no prose, no code fence.
 It must have EXACTLY these keys:
   "queue_id": "{queue_id}"
-  "body": the digest text in English, ready to read at a glance
+  "body": the digest text in {language_name}, ready to read at a glance
   "sources": a list of short strings, one per chat, e.g. "\u05d0\u05e7\u05d5\u05d5\u05d4 \u05e4\u05de\u05d9\u05dc\u05d9: 15 messages read"
 
 Do not include any other key. This digest goes only to the user's own notes --
@@ -739,7 +755,7 @@ def run_summarizer(config: Config, item: QueueItem, timeout_s: int = 420) -> dic
 def _summarize_once(binary: str, config: Config, item: QueueItem,
                     timeout_s: int, too_long: int = 0):
     """One summariser run. Returns (log entry, submission or None)."""
-    prompt = build_summary_prompt(item.messages, item.queue_id)
+    prompt = build_summary_prompt(item.messages, item.queue_id, item.language)
     if too_long:
         prompt += (f"\n\nYOUR FIRST DIGEST WAS {too_long} WORDS. The limit is "
                    f"{DIGEST_WORD_LIMIT}. Write it again, shorter: fewer and "

@@ -90,11 +90,28 @@ class Command:
 # A standalone instruction, not tied to any draft. Whole-message match for the
 # same reason approvals are: "GROUPSUM later maybe" must not trigger a run that
 # opens every group and spends read receipts on dozens of people.
-_GROUPSUM = re.compile(r"^\s*groupsum\s*[.!]?\s*$", re.IGNORECASE)
+#
+# One optional word names the digest's language: `GROUPSUM RUS`. A word that is
+# not a known code is still returned, so the daemon can say it was refused --
+# a command never vanishes silently.
+DIGEST_LANGUAGES = {"ENG": "English", "RUS": "Russian", "HEB": "Hebrew"}
+DEFAULT_DIGEST_LANGUAGE = "ENG"
+_GROUPSUM = re.compile(r"^\s*groupsum(?:\s+(?P<lang>[a-z]+))?\s*[.!]?\s*$",
+                       re.IGNORECASE)
+
+
+def groupsum_language(text: str) -> str | None:
+    """None if `text` is not a GROUPSUM; otherwise the language code asked for,
+    upper-case, ENG when none was given. Unknown codes are returned as-is for
+    the caller to refuse."""
+    match = _GROUPSUM.match(text or "")
+    if not match:
+        return None
+    return (match.group("lang") or DEFAULT_DIGEST_LANGUAGE).upper()
 
 
 def is_groupsum(text: str) -> bool:
-    return bool(text) and bool(_GROUPSUM.match(text))
+    return groupsum_language(text) is not None
 
 
 def _escaped(draft_id: str) -> str:

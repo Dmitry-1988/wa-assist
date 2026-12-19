@@ -8,7 +8,8 @@ Chromium profile. When an allowlisted contact writes to you, a headless Claude
 run drafts a reply using your Gmail and Calendar, and posts it into **your own
 WhatsApp self-chat**. Nothing is delivered until you reply `OK #XXX` there.
 For groups, send `GROUPSUM` in the same chat and you get a short digest of what
-is new, written by a separate run that has no tools at all.
+is new, written by a separate run that has no tools at all. It is in English;
+`GROUPSUM RUS` or `GROUPSUM HEB` asks for Russian or Hebrew instead.
 
 ```
 Ann: what date did we drive up for Max's wedding? and did I ever pay you
@@ -258,7 +259,8 @@ Everything happens in your self-chat ("Message yourself").
 | `OK #XXX` | send it |
 | `NO #XXX` | discard it — terminal, nothing re-queues |
 | `EDIT #XXX: shorter, drop the prices` | redraft under a **new id** (max 5 revisions) |
-| `GROUPSUM` | digest the `summarize` groups |
+| `GROUPSUM` | digest the `summarize` groups, in English |
+| `GROUPSUM RUS` / `GROUPSUM HEB` | the same digest in Russian / Hebrew (`ENG` is the default) |
 
 `EDIT` retires the original immediately: it can never be approved afterwards,
 and the redraft arrives under a new id. Ids are never reused, so `OK #XXX`
@@ -288,7 +290,7 @@ uv run wa-agent list|allow|deny|chats|unread|pending|drop|read
 uv run wa-agent digest-catchup       # treat everything now as already digested
 uv run wa-agent reauth               # re-authorise Google (weekly, see GOOGLE_SETUP)
 uv run wa-agent tick                  # one cycle by hand
-uv run pytest                         # 737 tests
+uv run pytest                         # 761 tests
 uv run pytest -m "not browser"        # the fast subset
 ```
 
